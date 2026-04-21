@@ -1,0 +1,125 @@
+name: sync-upstream
+
+on:
+  schedule:
+    - cron: '0 13 * * 1'
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+env:
+  UPSTREAM_REPO: miantiao-me/Sink
+  UPSTREAM_BRANCH: master
+  TARGET_BRANCH: master
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout fork
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Configure git
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Fetch upstream
+        run: |
+          git remote add upstream https://github.com/${UPSTREAM_REPO}.git
+          git fetch upstream ${UPSTREAM_BRANCH}
+
+      - name: Check for new upstream commits
+        id: check
+        run: |
+          BEHIND=$(git rev-list --count ${TARGET_BRANCH}..upstream/${UPSTREAM_BRANCH})
+          echo "behind=$BEHIND" >> "$GITHUB_OUTPUT"
+          if [ "$BEHIND" -eq 0 ]; then
+            echo "Fork is up to date with upstream."
+          else
+            echo "Fork is $BEHIND commits behind upstream."
+          fi
+
+      - name: Create sync branch and attempt merge
+        if: steps.check.outputs.behind != '0'
+        id: merge
+        run: |
+          DATE=$(date -u +%Y-%m-%d)
+          BRANCH="sync/upstream-${DATE}"
+          echo "branch=$BRANCH" >> "$GITHUB_OUTPUT"
+
+          git checkout -B "$BRANCH" "${TARGET_BRANCH}"
+
+          if git merge --no-ff --no-edit upstream/${UPSTREAM_BRANCH}; then
+            echo "status=clean" >> "$GITHUB_OUTPUT"
+          else
+            CONFLICTS=$(git diff --name-only --diff-filter=U)
+            echo "status=conflict" >> "$GITHUB_OUTPUT"
+            {
+              echo "conflicts<<EOF"
+              echo "$CONFLICTS"
+              echo "EOF"
+            } >> "$GITHUB_OUTPUT"
+            git merge --abort
+          fi
+
+      - name: Push sync branch (clean merge)
+        if: steps.merge.outputs.status == 'clean'
+        run: git push -u origin "${{ steps.merge.outputs.branch }}"
+
+      - name: Open PR (clean merge)
+        if: steps.merge.outputs.status == 'clean'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          BEHIND="${{ steps.check.outputs.behind }}"
+          BRANCH="${{ steps.merge.outputs.branch }}"
+          # Skip if a PR for this branch already exists
+          EXISTING=$(gh pr list --head "$BRANCH" --json number --jq '.[0].number' || echo "")
+          if [ -n "$EXISTING" ]; then
+            echo "PR already open: #$EXISTING"
+            exit 0
+          fi
+          gh pr create \
+            --base "${TARGET_BRANCH}" \
+            --head "$BRANCH" \
+            --title "Sync upstream: ${BEHIND} new commits from ${UPSTREAM_REPO}" \
+            --body "Automated sync from upstream \`${UPSTREAM_REPO}@${UPSTREAM_BRANCH}\`. Merge applied cleanly — review the diff and merge when ready.
+
+            Pulled in **${BEHIND}** commits. Remember to run \`pnpm install && pnpm build\` locally before deploying."
+
+      - name: Open issue (conflict)
+        if: steps.merge.outputs.status == 'conflict'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          BEHIND="${{ steps.check.outputs.behind }}"
+          CONFLICTS='${{ steps.merge.outputs.conflicts }}'
+          TITLE="Upstream sync needs manual resolution (${BEHIND} commits behind)"
+          # Skip if an open sync-conflict issue already exists
+          EXISTING=$(gh issue list --label "sync-conflict" --state open --json number --jq '.[0].number' || echo "")
+          if [ -n "$EXISTING" ]; then
+            echo "Conflict issue already open: #$EXISTING"
+            exit 0
+          fi
+          gh label create sync-conflict --color d93f0b --description "Upstream sync requires manual conflict resolution" 2>/dev/null || true
+          gh issue create \
+            --title "$TITLE" \
+            --label "sync-conflict" \
+            --body "Automated sync from \`${UPSTREAM_REPO}@${UPSTREAM_BRANCH}\` hit merge conflicts. Fork is **${BEHIND}** commits behind.
+
+            **Conflicting files:**
+            \`\`\`
+            ${CONFLICTS}
+            \`\`\`
+
+            Resolve locally:
+            \`\`\`bash
+            ./scripts/sync-upstream.sh
+            \`\`\`"
