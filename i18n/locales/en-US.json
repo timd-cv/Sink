@@ -54,7 +54,8 @@
     "links": "Links",
     "analysis": "Analysis",
     "realtime": "Realtime",
-    "migrate": "Import/Export"
+    "migrate": "Import/Export",
+    "users": "Users"
   },
   "sidebar": {
     "subtitle": "Link Shortener",

@@ -1,9 +1,20 @@
 <script setup lang="ts">
 import { LogOut } from 'lucide-vue-next'
 
+const { authMode } = useRuntimeConfig().public
 const { removeToken } = useAuthToken()
+const { clear } = useCurrentUser()
 
-function logOut() {
+async function logOut() {
+  if (authMode === 'oidc') {
+    try {
+      await useAPI('/api/auth/logout', { method: 'POST' })
+    }
+    catch (e) {
+      console.warn(e)
+    }
+    clear()
+  }
   removeToken()
   navigateTo('/dashboard/login')
 }

@@ -4,7 +4,7 @@ import { toast } from 'vue-sonner'
 import { z } from 'zod'
 
 const { t } = useI18n()
-const { previewMode } = useRuntimeConfig().public
+const { previewMode, authMode } = useRuntimeConfig().public
 const { setToken, removeToken } = useAuthToken()
 
 const token = ref('')
@@ -36,6 +36,11 @@ async function handleSubmit() {
     })
   }
 }
+
+function loginWithMicrosoft() {
+  const redirect = encodeURIComponent('/dashboard')
+  window.location.href = `/api/auth/login?redirect=${redirect}`
+}
 </script>
 
 <template>
@@ -49,7 +54,16 @@ async function handleSubmit() {
       </CardDescription>
     </CardHeader>
     <CardContent class="grid gap-4">
-      <form class="space-y-6" @submit.prevent="handleSubmit">
+      <Button
+        v-if="authMode === 'oidc'"
+        class="w-full"
+        type="button"
+        @click="loginWithMicrosoft"
+      >
+        Sign in with Microsoft
+      </Button>
+
+      <form v-else class="space-y-6" @submit.prevent="handleSubmit">
         <!-- Hidden username field for password managers -->
         <Input
           type="text"

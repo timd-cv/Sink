@@ -35,10 +35,20 @@ export default defineNuxtConfig({
     disableAutoBackup: false,
     notFoundRedirect: '',
     safeBrowsingDoh: '', // Set to DoH URL to enable auto-detection, e.g. https://family.cloudflare-dns.com/dns-query
+    oidc: {
+      tenantId: '',
+      clientId: '',
+      clientSecret: '',
+      redirectUri: '',
+      adminGroupId: '',
+      adminEmails: '',
+      sessionTtl: 60 * 60 * 8,
+    },
     public: {
       previewMode: '',
       slugDefaultLength: '6',
       kvBatchLimit: '50',
+      authMode: 'token',
     },
   },
   routeRules: {

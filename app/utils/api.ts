@@ -1,5 +1,5 @@
 import type { NitroFetchOptions, NitroFetchRequest } from 'nitropack'
-import { navigateTo } from '#imports'
+import { navigateTo, useRuntimeConfig } from '#imports'
 import { defu } from 'defu'
 import { useAuthToken } from '@/composables/useAuthToken'
 
@@ -9,12 +9,20 @@ type APIOptions = Omit<NitroFetchOptions<NitroFetchRequest>, 'headers'> & {
 
 export function useAPI<T = unknown>(api: string, options?: APIOptions): Promise<T> {
   const { getToken, removeToken } = useAuthToken()
+  const { authMode } = useRuntimeConfig().public
 
-  const mergedOptions = defu(options || {}, {
-    headers: {
-      Authorization: `Bearer ${getToken() || ''}`,
-    },
-  }) as NitroFetchOptions<NitroFetchRequest>
+  const headers: Record<string, string> = {}
+  const token = getToken()
+  if (token) {
+    headers.Authorization = `Bearer ${token}`
+  }
+
+  const baseOptions: NitroFetchOptions<NitroFetchRequest> = {
+    headers,
+    credentials: authMode === 'oidc' ? 'include' : 'same-origin',
+  }
+
+  const mergedOptions = defu(options || {}, baseOptions) as NitroFetchOptions<NitroFetchRequest>
 
   return $fetch<T>(api, mergedOptions).catch((error) => {
     if (error?.status === 401) {

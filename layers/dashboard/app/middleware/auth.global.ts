@@ -2,6 +2,26 @@ export default defineNuxtRouteMiddleware(async (to) => {
   if (import.meta.server)
     return
 
+  const { authMode } = useRuntimeConfig().public
+
+  if (authMode === 'oidc') {
+    const { user, refresh } = useCurrentUser()
+    if (user.value === null) {
+      await refresh()
+    }
+
+    if (to.path.startsWith('/dashboard') && to.path !== '/dashboard/login') {
+      if (!user.value) {
+        return navigateTo('/dashboard/login')
+      }
+    }
+
+    if (to.path === '/dashboard/login' && user.value) {
+      return navigateTo('/dashboard')
+    }
+    return
+  }
+
   const { getToken } = useAuthToken()
 
   if (to.path.startsWith('/dashboard') && to.path !== '/dashboard/login') {

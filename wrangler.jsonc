@@ -7,12 +7,26 @@
     "directory": ".output/public",
     "html_handling": "drop-trailing-slash"
   },
-  "compatibility_date": "2025-05-08",
+  "compatibility_date": "2025-07-30",
   "compatibility_flags": [
     "nodejs_compat"
   ],
   "keep_vars": true,
   "upload_source_maps": true,
+  "vars": {
+    "NUXT_PUBLIC_AUTH_MODE": "oidc",
+    "NUXT_OIDC_TENANT_ID": "0af26e70-d7f8-4651-b382-69074bccb734",
+    "NUXT_OIDC_CLIENT_ID": "dbb98b6b-96b1-4e90-950c-279aa7e58813",
+    "NUXT_OIDC_REDIRECT_URI": "https://gocv.pro/api/auth/callback",
+    "NUXT_OIDC_ADMIN_EMAILS": "timd@central-valley.com",
+    "NUXT_HOME_URL": "https://central-valley.com/email-registration",
+    "NUXT_CF_ACCOUNT_ID": "fbcceaf6c6eb45d956e2a897a7aa79a9",
+    "NUXT_DISABLE_AUTO_BACKUP": "true"
+    // Secrets (set via `wrangler secret put`):
+    //   NUXT_OIDC_CLIENT_SECRET (already set)
+    //   NUXT_SITE_TOKEN
+    //   NUXT_CF_API_TOKEN
+  },
   "observability": {
     "logs": {
       "enabled": true
@@ -34,18 +48,9 @@
   "kv_namespaces": [
     {
       "binding": "KV",
-      "preview_id": "ef93d42dc4b34969bab404d2e80f8dd3",
-      "id": "ef93d42dc4b34969bab404d2e80f8dd3" // IMPORTANT: Change this to your KV namespace ID
+      "id": "66ac4d162db941c6832f1396bc36bcf7"
     }
-  ],
-  "r2_buckets": [
-    {
-      "binding": "R2",
-      "preview_bucket_name": "sink",
-      "bucket_name": "sink" // IMPORTANT: Change this to your R2 bucket name, or create one with `wrangler r2 bucket create sink`
-    }
-  ],
-  "triggers": {
-    "crons": ["0 0 * * *"] // Run backup task daily at 00:00 UTC
-  }
+  ]
+  // R2 binding removed — R2 not enabled on this account. Auto-backup is disabled via NUXT_DISABLE_AUTO_BACKUP.
+  // Cron triggers removed for the same reason — re-add `"triggers": { "crons": ["0 0 * * *"] }` if R2 is enabled later.
 }

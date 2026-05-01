@@ -2,8 +2,8 @@ import { useAppConfig, useFetch } from '#imports'
 import { computed } from 'vue'
 
 export function useGithubStats() {
-  const { github } = useAppConfig()
-  const repo = github.replace('https://github.com/', '')
+  const { github } = useAppConfig() as { github?: string }
+  const repo = github ? github.replace('https://github.com/', '') : ''
 
   const { data, status } = useFetch(
     `https://api.github.com/repos/${repo}`,
@@ -11,6 +11,7 @@ export function useGithubStats() {
       key: 'github-stats',
       server: false,
       lazy: true,
+      immediate: !!repo,
       dedupe: 'defer',
       transform: (res: { stargazers_count: number, forks_count: number }) => ({
         stars: res.stargazers_count,
@@ -25,8 +26,8 @@ export function useGithubStats() {
   )
 
   const rawStats = computed(() => ({
-    stars: data.value?.stars ?? 6000,
-    forks: data.value?.forks ?? 4000,
+    stars: data.value?.stars ?? 0,
+    forks: data.value?.forks ?? 0,
   }))
 
   const formattedStats = computed(() => ({

@@ -31,6 +31,55 @@ If upstream restructures again and components disappear, search for any
 remaining `/sink.png` or `sink.cool` references and port branding into
 wherever they moved.
 
+## Entra (OIDC) auth — fork addition
+
+This fork adds optional Microsoft Entra (Azure AD) login + multi-user
+account management to the dashboard. Gated by `NUXT_AUTH_MODE`:
+
+- `NUXT_AUTH_MODE=token` (default) — upstream-compatible single-token auth.
+  No behavior change vs upstream.
+- `NUXT_AUTH_MODE=oidc` — Entra OIDC login + per-user sessions + role
+  management (admin/user). Bearer token still works for API/CLI access.
+
+**Required env vars when `NUXT_AUTH_MODE=oidc`:**
+`NUXT_OIDC_TENANT_ID`, `NUXT_OIDC_CLIENT_ID`, `NUXT_OIDC_CLIENT_SECRET`,
+`NUXT_OIDC_REDIRECT_URI` (must match the Entra app registration redirect),
+`NUXT_OIDC_ADMIN_EMAILS` (comma-separated bootstrap admins —
+first-login users matching get `admin` role).
+
+**Storage:** sessions and user records live in the existing `KV` binding
+under `session:{id}`, `user:{oid}`, and `oidc:state:{state}` prefixes —
+no new bindings.
+
+### Files added by the fork (zero upstream conflict — these don't exist upstream)
+
+- `shared/schemas/user.ts`
+- `server/utils/auth/check.ts`, `oidc.ts`, `session.ts`, `users.ts`, `types.ts`
+- `server/api/auth/login.get.ts`, `callback.get.ts`, `logout.post.ts`, `me.get.ts`
+- `server/api/users/index.get.ts`, `[oid].patch.ts`
+- `app/composables/useCurrentUser.ts`
+- `layers/dashboard/app/pages/dashboard/users.vue`
+- `layers/dashboard/app/components/dashboard/users/Table.vue`
+
+### Files modified for OIDC integration (re-check after every upstream sync)
+
+| File                                                               | What we changed                          |
+| ------------------------------------------------------------------ | ---------------------------------------- |
+| `server/middleware/2.auth.ts`                                      | Now delegates to `authenticateRequest()` |
+| `nuxt.config.ts`                                                   | Added `oidc` block + `public.authMode`   |
+| `layers/dashboard/app/middleware/auth.global.ts`                   | Branches on `authMode`                   |
+| `layers/dashboard/app/components/login/index.vue`                  | "Sign in with Microsoft" button          |
+| `layers/dashboard/app/components/dashboard/Logout.vue`             | Calls `/api/auth/logout`                 |
+| `layers/dashboard/app/components/dashboard/sidebar/AppSidebar.vue` | Conditional Users nav item               |
+| `layers/dashboard/app/composables/dashboard.ts`                    | `users` route entry                      |
+| `app/utils/api.ts`                                                 | `credentials: 'include'` in OIDC mode    |
+| `i18n/locales/en-US.json`                                          | Added `nav.users` key                    |
+| `package.json`                                                     | Added `jose` dependency                  |
+
+If upstream rewrites any of these on a future sync, re-port the OIDC
+branches. The branches are gated on `authMode === 'oidc'`, so when
+`AUTH_MODE=token` they fall through to upstream-equivalent behavior.
+
 ## Upstream sync workflow
 
 - **Upstream remote**: `https://github.com/miantiao-me/Sink.git` (add as
